@@ -2,14 +2,14 @@
 
 ## 0. はじめに
 
-[日立ソリューションズ「CycloneDX について」](https://www.hitachi-solutions.co.jp/sbom/blog/2023112701/) は、OWASP 発の SBOM 標準 **CycloneDX** の概要、SPDX との位置づけ、9 要素（Metadata / Components / Services / Dependencies / Compositions / Vulnerabilities / Formulation / Annotations / Extensions）、対応フォーマット（JSON / XML / Protobuf）まで一通り押さえた、日本語で読める良い入門記事です。
+OWASP 発の SBOM 標準 **CycloneDX** については、概要・SPDX との位置づけ・スキーマ要素（Metadata / Components / Services / Dependencies / Compositions / Vulnerabilities / Formulation / Annotations / Extensions）・対応フォーマット（JSON / XML / Protobuf）を解説した入門記事が日本語・英語ともに出揃っています。本稿は仕様そのものの解説には踏み込みません。
 
-本稿はその「次の一歩」として、**実プロダクトで CycloneDX をどう扱っているか** を、CNAPP/CWPP ベンダーである Sysdig の実装に絞って踏み込んで解説します。読み終えると次が分かります。
+代わりに、**実プロダクトで CycloneDX をどう扱っているか** を、CNAPP/CWPP ベンダーである Sysdig の実装に絞って踏み込んで解説します。読み終えると次が分かります。
 
 - なぜ Sysdig が CycloneDX を採用したのか（SPDX ではなく）
 - スキャナ種別（CLI / Cluster / Host / Registry / Agentless）と SBOM 抽出パイプラインの関係
 - UI / API での SBOM 取得方法（curl 例つき）
-- 日立ソリューションズ記事の「9 要素」が、Sysdig が吐き出す CycloneDX JSON のどこに対応するか
+- CycloneDX が規定する 9 要素が、Sysdig が吐き出す CycloneDX JSON のどこに対応するか
 - ランタイム文脈（in-use 等）は SBOM の中に入るのか、それとも別経路なのか
 - Dependency-Track など外部 SBOM プラットフォーム連携の現実解
 
@@ -28,7 +28,7 @@ Sysdig はベンダーブログ "SBOM as a Core Element in Sysdig's CNAPP Strate
    CycloneDX は OWASP プロジェクトで、Dependency-Track、cdxgen、cyclonedx-cli といった OSS 群が充実しています。Sysdig は SBOM の「生成 + リスク文脈付与」までを担当し、SBOM の保管・ダッシュボード化（Dependency-Track など）は外部 OSS に委ねるという棲み分けが組みやすい。
 
 3. **セキュリティ特化のスキーマ**
-   日立ソリューションズ記事にもある通り、CycloneDX は **Vulnerabilities セクションをスキーマレベルで持つ**（SPDX は主にライセンス起点）。Sysdig が出すのは「コンポーネント一覧 + 検出された脆弱性」の合体物なので、CycloneDX の方が表現がストレートです。
+   CycloneDX は **Vulnerabilities セクションをスキーマレベルで持つ**（SPDX は主にライセンス起点）。Sysdig が出すのは「コンポーネント一覧 + 検出された脆弱性」の合体物なので、CycloneDX の方が表現がストレートです。
 
 なお現時点で **Sysdig が出力するのは CycloneDX JSON のみ** で、XML / Protobuf や SPDX への変換は同梱されていません。SPDX が要件であれば、Sysdig から CycloneDX を取り出し、`cyclonedx-cli convert` などで橋渡しするのが現実解です。
 
@@ -36,7 +36,7 @@ Sysdig はベンダーブログ "SBOM as a Core Element in Sysdig's CNAPP Strate
 
 ## 2. 抽出パイプライン — どこで SBOM が生まれるか
 
-Sysdig の **Vulnerability Management** は、検査位置の違う複数のスキャナを束ねる構成です。日立ソリューションズ記事で言う「SBOM 生成にはツール利用が必須」の "ツール" 部分がここに該当します。
+Sysdig の **Vulnerability Management** は、検査位置の違う複数のスキャナを束ねる構成です。CycloneDX を吐き出す「SBOM 生成ツール」のレイヤがここに該当します。
 
 | スキャナ | 対象 | 動作位置 |
 | --- | --- | --- |
@@ -93,9 +93,9 @@ curl -X GET \
 
 ---
 
-## 4. 日立ソリューションズ記事の「9 要素」と Sysdig 出力のマッピング
+## 4. CycloneDX 9 要素と Sysdig 出力のマッピング
 
-参照記事で挙げられている CycloneDX 9 要素について、Sysdig の出力でどう埋まる/埋まらないかを実務目線で整理します。
+CycloneDX が規定する 9 要素について、Sysdig の出力でどう埋まる/埋まらないかを実務目線で整理します。
 
 | CycloneDX 要素 | Sysdig 出力での状況 | コメント |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ curl -X GET \
 | **Annotations** | △ | 拡張用途 |
 | **Extensions** | △ | 拡張用途 |
 
-**ポイントは Vulnerabilities が最初から豊富に埋まっている**ことです。多くの SBOM 生成器（Syft 等）は components だけを吐き、vulnerabilities は別ツール（Grype 等）で後付けします。Sysdig は **SBOM 抽出と脆弱性突合が同じパイプラインに乗っている** ため、出力 JSON に CVE がそのまま含まれます。日立ソリューションズ記事で触れられている「セキュリティに特化した BOM」という CycloneDX 本来の設計思想と、Sysdig の実装が綺麗に重なるところです。
+**ポイントは Vulnerabilities が最初から豊富に埋まっている**ことです。多くの SBOM 生成器（Syft 等）は components だけを吐き、vulnerabilities は別ツール（Grype 等）で後付けします。Sysdig は **SBOM 抽出と脆弱性突合が同じパイプラインに乗っている** ため、出力 JSON に CVE がそのまま含まれます。「セキュリティに特化した BOM」という CycloneDX 本来の設計思想と、Sysdig の実装が綺麗に重なるところです。
 
 ---
 
@@ -171,19 +171,18 @@ curl -X GET \
 
 ## 8. まとめ
 
-- 日立ソリューションズ記事が押さえている「CycloneDX とは何か」を踏まえて、Sysdig は **CNAPP の中核データとして CycloneDX を採用** している。
+- Sysdig は **CNAPP の中核データとして CycloneDX を採用** している。
 - すべてのスキャナ経路（CLI / Cluster / Host / Registry / Agentless）が **同じ CycloneDX JSON** をバックエンドに集約し、SBOM Database で重複抽出を避ける構造。
 - UI（Findings → Download SBOM）と API（`/secure/vulnerability/v1beta1/sboms`）の両方で取り出せる。
 - 9 要素のうち **Vulnerabilities が最初から埋まっている** のが Sysdig 出力の特徴で、SBOM 生成と脆弱性突合が同じパイプライン上にあることの帰結。
 - ただし **ランタイム文脈（in-use / exposure 等）は CycloneDX の枠外** で、外部 SBOM ツール連携時はそこが取り残されることを前提に運用を設計する必要がある。
 
-「SBOM を作って終わり」ではなく、**作った SBOM を CNAPP のリスク優先順位付けに直結させる**という捉え方が、Sysdig が CycloneDX を採用したことの本質です。日立ソリューションズ記事を入口に CycloneDX に入った方が、「実プロダクトでの SBOM の使われ方」のリファレンスとして本稿を併読していただければ嬉しいです。
+「SBOM を作って終わり」ではなく、**作った SBOM を CNAPP のリスク優先順位付けに直結させる**という捉え方が、Sysdig が CycloneDX を採用したことの本質です。CycloneDX に初めて触れる方は、まず仕様や入門記事を一読したうえで本稿に進んでいただけると、「実プロダクトでの SBOM の使われ方」のイメージが掴みやすいと思います。
 
 ---
 
 ## 参考リンク
 
-- [CycloneDXについて - 日立ソリューションズ](https://www.hitachi-solutions.co.jp/sbom/blog/2023112701/)
 - [SBOM as a Core Element in Sysdig's CNAPP Strategy - Sysdig Blog](https://www.sysdig.com/blog/sbom-in-sysdigs-cnapp-strategy-for-enhanced-security)
 - [Vulnerability Findings - Sysdig Docs](https://docs.sysdig.com/en/docs/sysdig-secure/vulnerabilities/findings/)
 - [Vulnerability Management - Sysdig Docs](https://docs.sysdig.com/en/sysdig-secure/vulnerability-management/)
